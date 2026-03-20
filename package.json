@@ -1,0 +1,14 @@
+{
+  "name": "esportcards",
+  "version": "1.0.0",
+  "description": "EsportCards — Plateforme française de cartes esports digitales",
+  "scripts": {
+    "start": "cd backend && npm start",
+    "dev": "cd backend && npm run dev",
+    "setup": "cd backend && npm install && npx prisma generate",
+    "db:migrate": "cd backend && npx prisma migrate dev --name init",
+    "db:seed": "cd backend && npm run prisma:seed",
+    "db:studio": "cd backend && npx prisma studio",
+    "test": "cd backend && npm test"
+  }
+}

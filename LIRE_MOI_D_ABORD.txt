@@ -1,0 +1,39 @@
+╔══════════════════════════════════════════════════════════════╗
+║              ESPORTCARDS — GUIDE DE DÉMARRAGE              ║
+╚══════════════════════════════════════════════════════════════╝
+
+AVANT DE COMMENCER :
+──────────────────────────────────────────────────────────────
+
+1. Installe Node.js (si pas déjà fait)
+   → https://nodejs.org  (version 20 ou plus)
+
+2. Installe PostgreSQL (si pas déjà fait)
+   → https://www.postgresql.org/download
+   → Retiens bien ton mot de passe "postgres" !
+
+3. Crée la base de données
+   → Ouvre pgAdmin (installé avec PostgreSQL)
+   → Clique droit sur "Databases" > Create > Database
+   → Nom : esportcards_db
+
+4. Configure le fichier .env
+   → Ouvre .env avec ton éditeur de texte
+   → Ligne DATABASE_URL : remplace TON_MOT_DE_PASSE
+     par ton vrai mot de passe PostgreSQL
+
+LANCEMENT :
+──────────────────────────────────────────────────────────────
+
+Windows  → Double-clique sur  INSTALLER.bat
+Mac/Linux → Dans le terminal : ./INSTALLER.sh
+
+Puis ouvre : http://localhost:3000
+
+COMPTES DE TEST :
+──────────────────────────────────────────────────────────────
+
+  Admin  → admin@esportcards.gg  / Admin@1234!
+  Demo   → demo@esportcards.gg   / demo123
+
+PROBLÈME ? Lis le fichier README.md pour plus de détails.

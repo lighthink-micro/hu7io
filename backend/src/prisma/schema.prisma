@@ -1,0 +1,613 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Rarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+  MYTHIC
+}
+
+enum CardSourceType {
+  PACK
+  MARKETPLACE
+  REWARD
+  ADMIN_GRANT
+}
+
+enum RewardType {
+  DIAMONDS
+  PACK
+  CARD
+  XP
+  BADGE
+}
+
+enum SpinType {
+  FREE
+  PAID
+}
+
+enum MatchResult {
+  WIN
+  LOSS
+  DRAW
+}
+
+enum MarketplaceStatus {
+  ACTIVE
+  SOLD
+  CANCELLED
+}
+
+enum BattlePassTrack {
+  FREE
+  PREMIUM
+}
+
+enum LeaderboardType {
+  FANTASY_POINTS
+  PVP_WINS
+  COLLECTION_SIZE
+  REFERRALS
+  LEVEL
+}
+
+enum FantasySlotType {
+  CAPTAIN
+  PLAYER
+  COACH
+  MANAGER
+  CONTENT_CREATOR
+}
+
+// ─── User ─────────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  username         String    @unique
+  passwordHash     String
+  role             UserRole  @default(USER)
+  emailVerified    Boolean   @default(false)
+  diamondsBalance  Int       @default(1250)
+  xp               Int       @default(0)
+  level            Int       @default(1)
+  avatarUrl        String?
+  bio              String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  userCards                 UserCard[]
+  userPacks                 UserPack[]
+  packOpenings              PackOpening[]
+  referralCode              ReferralCode?
+  referralsMade             ReferralInvite[]      @relation("referrer")
+  referralReceived          ReferralInvite?       @relation("invited")
+  referralRewardClaims      ReferralRewardClaim[]
+  wheelSpins                WheelSpin[]
+  questProgress             UserDailyQuestProgress[]
+  loginStreak               LoginStreak?
+  fantasyTeams              FantasyTeam[]
+  matchesAsPlayer           Match[]               @relation("playerMatches")
+  matchesAsOpponent         Match[]               @relation("opponentMatches")
+  marketplaceListings       MarketplaceListing[]  @relation("sellerListings")
+  marketplacePurchases      MarketplaceTransaction[] @relation("buyerTransactions")
+  marketplaceSales          MarketplaceTransaction[] @relation("sellerTransactions")
+  userAchievements          UserAchievement[]
+  battlePassProgress        UserBattlePassProgress[]
+  leaderboardSnapshots      LeaderboardSnapshot[]
+  passwordResetTokens       PasswordResetToken[]
+  inventoryItems            InventoryItem[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("password_reset_tokens")
+}
+
+// ─── Cards ────────────────────────────────────────────────────────────
+
+model Card {
+  id           String   @id @default(uuid())
+  playerName   String
+  teamName     String
+  game         String
+  role         String
+  rarity       Rarity
+  season       String
+  imageUrl     String?
+  statsJson    Json     @default("{}")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userCards          UserCard[]
+  packCardPool       PackCardPool[]
+  battlePassRewards  BattlePassReward[] @relation("BPCardReward")
+
+  @@index([rarity])
+  @@index([game])
+  @@map("cards")
+}
+
+model UserCard {
+  id           String         @id @default(uuid())
+  userId       String
+  cardId       String
+  serialNumber String         @unique
+  sourceType   CardSourceType
+  obtainedAt   DateTime       @default(now())
+
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card               Card                 @relation(fields: [cardId], references: [id])
+  fantasyTeamSlots   FantasyTeamSlot[]
+  marketplaceListings MarketplaceListing[]
+  matchReportMvp     MatchReport[]
+
+  @@index([userId])
+  @@index([cardId])
+  @@map("user_cards")
+}
+
+// ─── Packs ────────────────────────────────────────────────────────────
+
+model Pack {
+  id                    String   @id @default(uuid())
+  name                  String
+  packType              String
+  priceDiamonds         Int
+  isActive              Boolean  @default(true)
+  rarityDistributionJson Json    @default("{}")
+  cardCount             Int      @default(5)
+  imageUrl              String?
+  description           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  userPacks    UserPack[]
+  packOpenings PackOpening[]
+  cardPool     PackCardPool[]
+
+  @@map("packs")
+}
+
+model PackCardPool {
+  id     String @id @default(uuid())
+  packId String
+  cardId String
+  weight Int    @default(1)
+
+  pack Pack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id])
+
+  @@unique([packId, cardId])
+  @@map("pack_card_pools")
+}
+
+model UserPack {
+  id        String   @id @default(uuid())
+  userId    String
+  packId    String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pack Pack @relation(fields: [packId], references: [id])
+
+  @@unique([userId, packId])
+  @@map("user_packs")
+}
+
+model PackOpening {
+  id         String   @id @default(uuid())
+  userId     String
+  packId     String
+  cardsJson  Json     @default("[]")
+  openedAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pack Pack @relation(fields: [packId], references: [id])
+
+  @@index([userId])
+  @@map("pack_openings")
+}
+
+// ─── Inventory ────────────────────────────────────────────────────────
+
+model InventoryItem {
+  id        String   @id @default(uuid())
+  userId    String
+  itemType  String
+  itemRefId String?
+  quantity  Int      @default(1)
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, itemType])
+  @@map("inventory_items")
+}
+
+// ─── Referrals ────────────────────────────────────────────────────────
+
+model ReferralCode {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invites ReferralInvite[]
+
+  @@index([code])
+  @@map("referral_codes")
+}
+
+model ReferralInvite {
+  id            String   @id @default(uuid())
+  referrerId    String
+  invitedUserId String   @unique
+  referralCodeId String
+  isValid       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  referrer    User         @relation("referrer", fields: [referrerId], references: [id])
+  invitedUser User         @relation("invited", fields: [invitedUserId], references: [id])
+  referralCode ReferralCode @relation(fields: [referralCodeId], references: [id])
+
+  @@index([referrerId])
+  @@map("referral_invites")
+}
+
+model ReferralRewardClaim {
+  id           String     @id @default(uuid())
+  userId       String
+  milestone    Int
+  rewardType   RewardType
+  rewardAmount Int
+  claimedAt    DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, milestone])
+  @@map("referral_reward_claims")
+}
+
+// ─── Wheel ────────────────────────────────────────────────────────────
+
+model WheelSpin {
+  id           String     @id @default(uuid())
+  userId       String
+  rewardType   RewardType
+  rewardAmount Int
+  spinType     SpinType
+  rewardLabel  String
+  createdAt    DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("wheel_spins")
+}
+
+// ─── Quests ───────────────────────────────────────────────────────────
+
+model DailyQuest {
+  id           String     @id @default(uuid())
+  code         String     @unique
+  name         String
+  description  String
+  goalAmount   Int        @default(1)
+  rewardType   RewardType
+  rewardAmount Int
+  rewardXp     Int        @default(0)
+  progressKey  String
+  isActive     Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  userProgress UserDailyQuestProgress[]
+
+  @@map("daily_quests")
+}
+
+model UserDailyQuestProgress {
+  id        String     @id @default(uuid())
+  userId    String
+  questId   String
+  progress  Int        @default(0)
+  completed Boolean    @default(false)
+  claimed   Boolean    @default(false)
+  dateKey   String     // YYYY-MM-DD
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest DailyQuest @relation(fields: [questId], references: [id])
+
+  @@unique([userId, questId, dateKey])
+  @@index([userId, dateKey])
+  @@map("user_daily_quest_progress")
+}
+
+// ─── Login Streak ─────────────────────────────────────────────────────
+
+model LoginStreak {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  currentStreak  Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastClaimDate  String?  // YYYY-MM-DD
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("login_streaks")
+}
+
+// ─── Fantasy ──────────────────────────────────────────────────────────
+
+model FantasyTeam {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  presetIndex Int      @default(0)
+  totalScore  Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slots FantasyTeamSlot[]
+  matches Match[]
+
+  @@unique([userId, presetIndex])
+  @@map("fantasy_teams")
+}
+
+model FantasyTeamSlot {
+  id            String          @id @default(uuid())
+  fantasyTeamId String
+  userCardId    String?
+  slotType      FantasySlotType
+  slotIndex     Int
+
+  fantasyTeam FantasyTeam  @relation(fields: [fantasyTeamId], references: [id], onDelete: Cascade)
+  userCard    UserCard?    @relation(fields: [userCardId], references: [id])
+
+  @@unique([fantasyTeamId, slotIndex])
+  @@map("fantasy_team_slots")
+}
+
+// ─── Matches ──────────────────────────────────────────────────────────
+
+model Match {
+  id               String      @id @default(uuid())
+  userId           String
+  fantasyTeamId    String?
+  opponentType     String      @default("AI")
+  opponentUserId   String?
+  opponentName     String?
+  result           MatchResult
+  scoreFor         Float
+  scoreAgainst     Float
+  diamondsAwarded  Int         @default(0)
+  xpAwarded        Int         @default(0)
+  createdAt        DateTime    @default(now())
+
+  player        User         @relation("playerMatches",   fields: [userId],         references: [id])
+  opponent      User?        @relation("opponentMatches", fields: [opponentUserId],  references: [id])
+  fantasyTeam   FantasyTeam? @relation(fields: [fantasyTeamId], references: [id])
+  report        MatchReport?
+
+  @@index([userId])
+  @@map("matches")
+}
+
+model MatchReport {
+  id           String   @id @default(uuid())
+  matchId      String   @unique
+  reportJson   Json
+  mvpUserCardId String?
+  createdAt    DateTime @default(now())
+
+  match   Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  mvpCard UserCard? @relation(fields: [mvpUserCardId], references: [id])
+
+  @@map("match_reports")
+}
+
+// ─── Marketplace ──────────────────────────────────────────────────────
+
+model MarketplaceListing {
+  id             String            @id @default(uuid())
+  sellerId       String
+  userCardId     String
+  priceDiamonds  Int
+  status         MarketplaceStatus @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  seller       User                    @relation("sellerListings", fields: [sellerId], references: [id])
+  userCard     UserCard                @relation(fields: [userCardId], references: [id])
+  transaction  MarketplaceTransaction?
+
+  @@index([status])
+  @@index([sellerId])
+  @@map("marketplace_listings")
+}
+
+model MarketplaceTransaction {
+  id        String   @id @default(uuid())
+  listingId String   @unique
+  buyerId   String
+  sellerId  String
+  amount    Int
+  createdAt DateTime @default(now())
+
+  listing MarketplaceListing @relation(fields: [listingId], references: [id])
+  buyer   User               @relation("buyerTransactions", fields: [buyerId], references: [id])
+  seller  User               @relation("sellerTransactions", fields: [sellerId], references: [id])
+
+  @@map("marketplace_transactions")
+}
+
+// ─── Achievements ─────────────────────────────────────────────────────
+
+model Achievement {
+  id           String     @id @default(uuid())
+  code         String     @unique
+  name         String
+  description  String
+  icon         String?
+  rewardType   RewardType
+  rewardAmount Int
+  rewardXp     Int        @default(0)
+  isActive     Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+// ─── Battle Pass ──────────────────────────────────────────────────────
+
+model BattlePassSeason {
+  id       String   @id @default(uuid())
+  name     String
+  startsAt DateTime
+  endsAt   DateTime
+  isActive Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  rewards   BattlePassReward[]
+  progress  UserBattlePassProgress[]
+
+  @@map("battle_pass_seasons")
+}
+
+model BattlePassReward {
+  id           String          @id @default(uuid())
+  seasonId     String
+  level        Int
+  trackType    BattlePassTrack
+  rewardType   RewardType
+  rewardAmount Int
+  cardId       String?
+  label        String
+  emoji        String?
+  createdAt    DateTime        @default(now())
+
+  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  card   Card?            @relation("BPCardReward", fields: [cardId], references: [id])
+  claims UserBattlePassClaim[]
+
+  @@unique([seasonId, level, trackType])
+  @@map("battle_pass_rewards")
+}
+
+model UserBattlePassProgress {
+  id        String   @id @default(uuid())
+  userId    String
+  seasonId  String
+  xp        Int      @default(0)
+  level     Int      @default(1)
+  isPremium Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season BattlePassSeason @relation(fields: [seasonId], references: [id])
+  claims UserBattlePassClaim[]
+
+  @@unique([userId, seasonId])
+  @@map("user_battle_pass_progress")
+}
+
+model UserBattlePassClaim {
+  id         String   @id @default(uuid())
+  progressId String
+  rewardId   String
+  claimedAt  DateTime @default(now())
+
+  progress UserBattlePassProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+  reward   BattlePassReward       @relation(fields: [rewardId], references: [id])
+
+  @@unique([progressId, rewardId])
+  @@map("user_battle_pass_claims")
+}
+
+// ─── Leaderboards ─────────────────────────────────────────────────────
+
+model LeaderboardSnapshot {
+  id        String          @id @default(uuid())
+  type      LeaderboardType
+  userId    String
+  score     Float
+  rank      Int
+  metadata  Json            @default("{}")
+  createdAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([type, rank])
+  @@index([userId, type])
+  @@map("leaderboard_snapshots")
+}
+
+// ─── Site Settings ────────────────────────────────────────────────────
+
+model SiteSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}
